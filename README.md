@@ -4,7 +4,7 @@
 
 A pixel-faithful recreation of the legendary **Winamp 2.x** skin in a single HTML file, connected directly to your **Spotify** account via the Spotify Web Playback SDK and PKCE OAuth — no backend, no server, no build step.
 
-![Winamp Web Player](https://jasperbernaers.com/winamp/)
+https://jasperbernaers.com/winamp
 
 ---
 
