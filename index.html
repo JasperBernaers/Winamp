@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Winamp Web Player — Spotify Connect</title>
+<meta name="description" content="The legendary Winamp 2.x media player reimagined as a web app, connected directly to your Spotify. Authentic skin with spectrum analyzer, 10-band equalizer, playlist editor — relive the 1990s golden age of MP3."/>
+<meta property="og:title" content="Winamp Web Player — Spotify Connect"/>
+<meta property="og:description" content="Authentic Winamp 2.x UI connected to Spotify. Spectrum analyzer, equalizer, playlist — runs entirely in your browser."/>
+<meta property="og:type" content="website"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<style>
+/* ════════════════ TEMPLATE BASE ════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e0f;--bg2:#0f1517;--bg3:#131b1e;--border:#1e2d2f;
+  --green:#00ff88;--cyan:#00d4ff;--yellow:#ffd700;--red:#ff4444;
+  --white:#e8f4f8;--dim:#4a7080;--dim2:#1a2a30;--font:'JetBrains Mono',monospace;
+}
+html,body{width:100%;min-height:100vh;font-family:var(--font);font-size:14px;background:var(--bg);color:var(--white);display:flex;flex-direction:column;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.06) 2px,rgba(0,0,0,.06) 4px);pointer-events:none;z-index:9999}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.45) 100%);pointer-events:none;z-index:9998}
+@keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
+.scanline{position:fixed;left:0;width:100%;height:2px;background:rgba(0,255,136,.04);z-index:9997;animation:scanline 6s linear infinite;pointer-events:none}
+#topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:.4rem 1.2rem;display:flex;align-items:center;gap:1rem;font-size:.72rem;color:var(--dim);position:sticky;top:0;z-index:200}
+.tb-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:2px}
+.dot-r{background:#ff5f57}.dot-y{background:#ffbd2e}.dot-g{background:#28c840}
+.tb-logo{color:var(--green);font-weight:700;text-decoration:none;margin-left:.5rem}.tb-logo:hover{color:var(--cyan)}
+.tb-path{color:var(--cyan)}
+.tb-right{margin-left:auto;display:flex;gap:1.5rem;align-items:center}
+.tb-right a{color:var(--dim);font-size:.68rem;text-decoration:none;transition:color .15s}
+.tb-right a:hover{color:var(--green)}
+#footer{background:var(--bg2);border-top:1px solid var(--border);padding:.4rem 1.2rem;font-size:.6rem;color:var(--dim);display:flex;justify-content:space-between;align-items:center;flex-shrink:0;flex-wrap:wrap;gap:.5rem}
+#footer a{color:var(--dim);text-decoration:none}
+#footer a:hover{color:var(--green)}
+main{flex:1;max-width:900px;width:100%;margin:0 auto;padding:1.5rem 1.2rem 2rem}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:1rem}
+.panel-header{background:var(--bg3);border-bottom:1px solid var(--border);padding:.55rem 1rem;font-size:.65rem;color:var(--dim);display:flex;align-items:center;justify-content:space-between;text-transform:uppercase;letter-spacing:.06em}
+.panel-body{padding:.9rem 1rem}
+.btn{display:inline-flex;align-items:center;gap:.4rem;background:transparent;border:1px solid var(--border);color:var(--dim);font-family:var(--font);font-size:.75rem;padding:.4rem .9rem;cursor:pointer;border-radius:3px;text-decoration:none;transition:border-color .15s,color .15s}
+.btn:hover{border-color:var(--green);color:var(--green)}
+.btn-primary{border-color:var(--green);color:var(--green)}
+.btn-primary:hover{background:rgba(0,255,136,.08)}
+input[type=text]{background:var(--bg);border:1px solid var(--border);color:var(--white);font-family:var(--font);font-size:.82rem;padding:.4rem .65rem;outline:none;border-radius:3px;width:100%}
+input[type=text]:focus{border-color:var(--cyan)}
+.step{display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.8rem}
+.step-num{width:22px;height:22px;border:1px solid var(--green);color:var(--green);font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:2px}
+.step-body{font-size:.78rem;color:var(--white);line-height:1.6}
+.step-body .note{color:var(--dim);font-size:.72rem}
+.step-body code{color:var(--cyan);background:var(--bg3);padding:.1rem .3rem;border-radius:2px;font-family:var(--font)}
+p{font-size:.82rem;line-height:1.7;color:var(--white);margin-bottom:.75rem}
+
+/* ════════════════ WINAMP SKIN ════════════════ */
+/* authentic 2.x palette */
+:root{
+  --wc:#252523;         /* chrome body */
+  --wc-hi:#5a5a52;      /* bevel light edge */
+  --wc-lo:#111110;      /* bevel dark edge */
+  --wc-mid:#353532;     /* inner body/panels */
+  --wd:#000b06;         /* display black-green */
+  --wg:#00e000;         /* phosphor green */
+  --wg2:#00aa00;        /* dim green */
+  --wg3:#004400;        /* very dim green */
+  --wpb:#00003a;        /* playlist bg */
+  --wpt:#7777ff;        /* playlist text */
+  --wtb:linear-gradient(180deg,#1111a8 0%,#06068a 40%,#00006a 100%); /* title bar */
+}
+
+/* ── floating windows ── */
+.wa-win{
+  position:fixed;
+  background:var(--wc);
+  border:2px solid;
+  border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi);
+  z-index:100;
+  user-select:none;
+  font-family:Arial,Tahoma,sans-serif;
+  display:block;
+}
+.wa-win.hidden{display:none}
+.wa-win.shaded .wa-win-body{display:none}
+
+/* title bar */
+.wa-tbar{
+  background:var(--wtb);
+  height:14px;
+  display:flex;align-items:center;padding:0 3px;
+  cursor:move;gap:2px;
+  position:relative;
+}
+.wa-tbar-title{
+  flex:1;font-size:7.5px;font-weight:700;letter-spacing:1.5px;
+  color:#9999dd;text-shadow:0 1px 0 #00005a;
+  pointer-events:none;text-transform:uppercase;
+}
+.wa-tbar-logo{
+  font-size:7px;font-weight:900;letter-spacing:2px;
+  color:#ffffff;text-shadow:0 0 4px #6666ff;
+  pointer-events:none;text-transform:uppercase;
+  margin-right:4px;
+}
+.wa-tbar-btn{
+  width:9px;height:9px;border:1px solid;
+  border-color:#7777bb #111144 #111144 #7777bb;
+  background:linear-gradient(180deg,#4444bb,#22228a);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:5px;color:#ccd;flex-shrink:0;line-height:1;
+}
+.wa-tbar-btn:hover{background:linear-gradient(180deg,#5555cc,#3333aa)}
+.wa-tbar-btn:active{border-color:#111144 #7777bb #7777bb #111144}
+
+/* ── MAIN WINDOW ── */
+#wa-main{width:275px}
+.wa-main-body{padding:2px 3px 3px}
+
+/* display */
+.wa-disp{
+  background:var(--wd);
+  border:2px solid;
+  border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);
+  padding:4px 6px;
+  display:flex;flex-direction:column;gap:2px;
+  margin-bottom:2px;
+}
+.wa-disp-row1{display:flex;gap:5px;align-items:flex-start}
+
+/* art */
+#wa-art{
+  width:52px;height:52px;object-fit:cover;flex-shrink:0;
+  border:1px solid var(--wg3);background:#001100;
+  image-rendering:pixelated;
+}
+
+.wa-disp-right{flex:1;display:flex;flex-direction:column;gap:1px;overflow:hidden}
+
+/* LED time */
+#wa-time{
+  font-family:'Courier New',monospace;font-size:24px;font-weight:700;
+  color:var(--wg);text-shadow:0 0 8px var(--wg),0 0 2px var(--wg);
+  letter-spacing:2px;line-height:1;
+}
+
+/* kbps / khz / status row */
+.wa-disp-meta{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.wa-led-tag{
+  font-size:6.5px;font-family:'Courier New',monospace;
+  color:var(--wg2);border:1px solid var(--wg3);
+  padding:0 2px;line-height:13px;letter-spacing:.5px;
+  text-shadow:0 0 3px var(--wg2);
+}
+.wa-mono-stereo{display:flex;flex-direction:column;gap:1px;margin-left:2px}
+.wa-ms-light{
+  font-size:5.5px;color:var(--wg3);
+  font-family:'Courier New',monospace;letter-spacing:.5px;
+  transition:color .2s,text-shadow .2s;
+}
+.wa-ms-light.lit{color:var(--wg);text-shadow:0 0 4px var(--wg)}
+#wa-status-txt{font-size:6.5px;color:var(--wg2);font-family:'Courier New',monospace;letter-spacing:1px}
+
+/* spectrum */
+.wa-spectrum{
+  display:flex;align-items:flex-end;height:36px;gap:1px;
+  padding:0;margin-top:1px;
+}
+.wa-bwrap{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:36px;flex-shrink:0}
+.wa-bar{width:4px;background:var(--wg);min-height:0;transition:none}
+.wa-peak{width:4px;height:1px;background:#00ff66;position:absolute;left:0;bottom:0}
+
+/* track scroller */
+.wa-scroll-wrap{
+  overflow:hidden;height:11px;
+  background:var(--wd);
+  border-top:1px solid var(--wg3);
+  padding:0 3px;
+}
+#wa-track-txt{
+  font-size:7.5px;color:var(--wg);white-space:nowrap;
+  display:inline-block;line-height:11px;
+  font-family:'Courier New',monospace;
+  text-shadow:0 0 4px var(--wg);
+}
+@keyframes wa-scroll{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
+#wa-track-txt.scrolling{animation:wa-scroll 14s linear infinite}
+
+/* seek bar */
+.wa-seek-wrap{padding:2px 3px}
+#wa-seek{
+  width:100%;height:5px;appearance:none;
+  background:linear-gradient(180deg,#001500,#002a00);
+  cursor:pointer;border:1px solid var(--wg3);
+  display:block;
+}
+#wa-seek::-webkit-slider-thumb{appearance:none;width:12px;height:9px;background:var(--wc-mid);border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi);cursor:pointer}
+#wa-seek::-moz-range-thumb{width:12px;height:9px;background:var(--wc-mid);border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi);cursor:pointer}
+
+/* vol / balance */
+.wa-sliders{
+  display:flex;gap:4px;align-items:center;
+  padding:2px 4px;background:var(--wc-mid);
+  border:1px solid;border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);
+  margin-bottom:2px;
+}
+.wa-sl-lbl{font-size:6.5px;color:#888;flex-shrink:0;letter-spacing:.5px;text-transform:uppercase}
+.wa-sl{height:4px;appearance:none;background:linear-gradient(180deg,#001800,#003000);cursor:pointer;flex:1;border:1px solid var(--wg3)}
+.wa-sl::-webkit-slider-thumb{appearance:none;width:11px;height:9px;background:var(--wc-mid);border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi);cursor:pointer}
+.wa-sl::-moz-range-thumb{width:11px;height:9px;background:var(--wc-mid);border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi);cursor:pointer}
+
+/* controls */
+.wa-controls{
+  display:flex;align-items:center;gap:2px;
+  padding:2px 3px;
+  background:var(--wc-mid);
+  border:1px solid;border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);
+  flex-wrap:nowrap;
+}
+.wa-btn{
+  background:linear-gradient(180deg,var(--wc-mid),#1e1e1c);
+  border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi);
+  color:#aaa;font-size:11px;cursor:pointer;padding:1px 5px;
+  font-family:Arial,Tahoma,sans-serif;line-height:1.5;white-space:nowrap;
+  flex-shrink:0;min-width:0;
+}
+.wa-btn:hover{color:#fff;background:linear-gradient(180deg,#3a3a38,var(--wc-mid))}
+.wa-btn:active{border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);background:var(--wc-lo)}
+.wa-btn.on{color:#00ff00;text-shadow:0 0 4px #00ff00}
+.wa-btn-sm{font-size:7px;padding:1px 4px;letter-spacing:.4px}
+.wa-spacer{flex:1}
+
+/* window toggle row */
+.wa-wintoggle{
+  display:flex;gap:1px;padding:2px 3px 0;
+}
+.wa-toggle-btn{
+  font-size:7px;padding:1px 4px;letter-spacing:.5px;
+  background:linear-gradient(180deg,var(--wc-mid),#1e1e1c);
+  border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi);
+  color:#888;cursor:pointer;flex:1;text-align:center;
+}
+.wa-toggle-btn:hover{color:#bbb}
+.wa-toggle-btn.active{color:var(--wg);text-shadow:0 0 3px var(--wg);border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo)}
+
+/* ── EQ WINDOW ── */
+#wa-eq{width:275px}
+.wa-eq-inner{
+  background:var(--wd);
+  border:2px solid;
+  border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);
+  margin:3px;
+  padding:4px 5px;
+  display:flex;flex-direction:column;gap:3px;
+}
+.wa-eq-top{display:flex;align-items:center;gap:4px;margin-bottom:2px}
+.wa-eq-bands{display:flex;gap:2px;align-items:flex-end;justify-content:space-between}
+.wa-eq-band{display:flex;flex-direction:column;align-items:center;gap:1px}
+.wa-eq-band-lbl{font-size:5.5px;color:var(--wg2);font-family:'Courier New',monospace;text-align:center;line-height:1.2;white-space:nowrap}
+.wa-eq-slide{
+  writing-mode:vertical-lr;direction:rtl;
+  width:11px;height:54px;appearance:none;
+  background:linear-gradient(to top,#001200,#003300);
+  cursor:pointer;border:1px solid var(--wg3);
+}
+.wa-eq-slide::-webkit-slider-thumb{appearance:none;width:11px;height:6px;background:var(--wc-mid);border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi)}
+.wa-eq-slide::-moz-range-thumb{width:11px;height:6px;background:var(--wc-mid);border:1px solid;border-color:var(--wc-hi) var(--wc-lo) var(--wc-lo) var(--wc-hi)}
+.wa-eq-line{
+  width:100%;height:1px;background:var(--wg3);
+  pointer-events:none;
+}
+.wa-eq-footer{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:2px 3px;
+  background:var(--wc-mid);
+  border:1px solid;border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);
+  margin:0 3px 3px;
+}
+
+/* ── PLAYLIST WINDOW ── */
+#wa-pl{width:275px}
+.wa-pl-inner{
+  background:var(--wpb);
+  border:2px solid;
+  border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);
+  margin:3px 3px 0;
+  height:175px;
+  overflow-y:auto;
+}
+.wa-pl-inner::-webkit-scrollbar{width:8px;background:#000022}
+.wa-pl-inner::-webkit-scrollbar-thumb{background:#000088}
+.wa-pl-inner::-webkit-scrollbar-thumb:hover{background:#0000aa}
+.wa-pl-item{
+  font-size:8px;padding:2px 5px;cursor:pointer;
+  color:var(--wpt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-family:'Courier New',monospace;
+  display:flex;justify-content:space-between;gap:4px;
+  border-bottom:1px solid #000033;
+}
+.wa-pl-item:hover{background:#000066;color:#ccccff}
+.wa-pl-item.active{background:#0000aa;color:#ffffff}
+.wa-pl-item .dur{color:#4444bb;flex-shrink:0;font-size:7.5px}
+.wa-pl-item.active .dur{color:#aaaaff}
+.wa-pl-num{color:#4444aa;flex-shrink:0;margin-right:3px}
+.wa-pl-item.active .wa-pl-num{color:#8888ff}
+.wa-pl-footer{
+  display:flex;gap:2px;padding:2px 3px;
+  background:var(--wc-mid);
+  border:1px solid;border-color:var(--wc-lo) var(--wc-hi) var(--wc-hi) var(--wc-lo);
+  margin:0 3px 3px;
+  align-items:center;
+}
+
+/* ── ERROR / BADGE ── */
+#wa-err{
+  display:none;background:rgba(255,68,68,.08);border:1px solid var(--red);
+  color:var(--red);font-size:.72rem;padding:.4rem .75rem;border-radius:3px;margin-bottom:.5rem;
+}
+#wa-spotify-badge{
+  display:none;align-items:center;gap:.5rem;
+  background:rgba(30,215,96,.08);border:1px solid rgba(30,215,96,.3);
+  border-radius:3px;padding:.35rem .75rem;font-size:.72rem;color:#1ed760;
+  margin-bottom:.75rem;
+}
+#wa-spotify-badge span{color:var(--dim);font-size:.65rem}
+
+/* stage placeholder */
+#wa-stage{min-height:380px;position:relative;margin:1rem 0}
+.wa-stage-hint{
+  font-size:.68rem;color:var(--dim);text-align:center;
+  padding-top:2rem;
+  pointer-events:none;
+}
+
+@media(max-width:640px){
+  .wa-win{position:relative!important;left:auto!important;top:auto!important;width:100%!important;margin-bottom:4px;display:block}
+  .wa-win.hidden{display:none}
+}
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div id="topbar">
+  <span class="tb-dot dot-r"></span>
+  <span class="tb-dot dot-y"></span>
+  <span class="tb-dot dot-g"></span>
+  <span class="tb-logo" style="cursor:default">Winamp Web Player</span>
+  <span class="tb-path">~/winamp</span>
+  <span class="tb-right">
+    <a href="https://github.com/jasperbernaers/winamp-web" target="_blank">GitHub</a>
+  </span>
+</div>
+
+<main>
+  <div style="font-size:1.1rem;font-weight:700;color:var(--white);margin-bottom:.3rem">🎵 Winamp <span style="color:var(--green)">Web Player</span></div>
+  <div style="color:var(--dim);font-size:.72rem;margin-bottom:1.2rem">Spotify Connect · Spectrum Analyzer · Equalizer · Playlist · <span style="color:var(--cyan)">It really whips the llama's ass</span></div>
+
+  <div id="wa-err"></div>
+  <div id="wa-spotify-badge">🟢 Connected to Spotify <span id="wa-user-name"></span></div>
+
+  <!-- ══ SETUP ══ -->
+  <div id="setup-panel">
+    <div class="panel">
+      <div class="panel-header">▸ Connect Spotify — 3 steps, ~2 minutes</div>
+      <div class="panel-body">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            Go to <a href="https://developer.spotify.com/dashboard" target="_blank" style="color:var(--cyan)">developer.spotify.com/dashboard</a> → <strong>Create app</strong>.<br>
+            <span class="note">Redirect URI: <code id="redirect-display"></code> · Check "Web Playback SDK"</span>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">Copy your <strong>Client ID</strong> and paste below.<br>
+            <span class="note">Stored locally — never sent anywhere except Spotify.</span>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">Click <strong>Connect Spotify</strong>. Spotify Premium required for playback.</div>
+        </div>
+        <div style="display:flex;gap:.5rem;margin-top:.5rem;flex-wrap:wrap">
+          <input type="text" id="client-id-input" placeholder="Paste your Spotify Client ID here" style="flex:1;min-width:200px"/>
+          <button class="btn btn-primary" onclick="connectSpotify()">▶ Connect Spotify</button>
+          <button class="btn" onclick="disconnectSpotify()">✕ Disconnect</button>
+        </div>
+        <div style="margin-top:.5rem;font-size:.68rem;color:var(--dim)">Already connected? <a href="#" onclick="tryLoadPlayer()" style="color:var(--cyan)">Resume session →</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ WINAMP STAGE ══ -->
+  <div id="wa-stage">
+    <div class="wa-stage-hint" id="wa-hint">Winamp windows will float here once connected</div>
+  </div>
+
+  <!-- ══ MAIN WINDOW ══ -->
+  <div class="wa-win hidden" id="wa-main">
+    <div class="wa-tbar" id="tbar-main">
+      <span class="wa-tbar-logo">WINAMP</span>
+      <span class="wa-tbar-title">Winamp 2.9</span>
+      <div class="wa-tbar-btn" title="Shade" ondblclick="shadeWin('wa-main')">_</div>
+      <div class="wa-tbar-btn" title="Close" onclick="disconnectSpotify()">×</div>
+    </div>
+    <div class="wa-win-body">
+      <div class="wa-main-body">
+        <!-- Display -->
+        <div class="wa-disp">
+          <div class="wa-disp-row1">
+            <img id="wa-art" src="" alt=""/>
+            <div class="wa-disp-right">
+              <div id="wa-time">0:00</div>
+              <div class="wa-disp-meta">
+                <span class="wa-led-tag" id="wa-kbps">320</span>
+                <span class="wa-led-tag" id="wa-khz">44kHz</span>
+                <div class="wa-mono-stereo">
+                  <span class="wa-ms-light" id="wa-mono">MONO</span>
+                  <span class="wa-ms-light lit" id="wa-stereo">STEREO</span>
+                </div>
+                <span id="wa-status-txt">STOP</span>
+              </div>
+              <div class="wa-spectrum" id="wa-spectrum"></div>
+            </div>
+          </div>
+        </div>
+        <!-- Track scroller -->
+        <div class="wa-scroll-wrap">
+          <span id="wa-track-txt">*** WINAMP — Spotify Connect — jasperbernaers.com ***</span>
+        </div>
+        <!-- Seek -->
+        <div class="wa-seek-wrap">
+          <input type="range" id="wa-seek" min="0" max="100" value="0"/>
+        </div>
+        <!-- Vol / Bal -->
+        <div class="wa-sliders">
+          <span class="wa-sl-lbl">VOL</span>
+          <input type="range" class="wa-sl" id="wa-vol" min="0" max="100" value="80"/>
+          <span class="wa-sl-lbl">BAL</span>
+          <input type="range" class="wa-sl" id="wa-bal" min="-50" max="50" value="0" style="max-width:60px;flex:none"/>
+        </div>
+        <!-- Controls -->
+        <div class="wa-controls">
+          <button class="wa-btn" title="Previous" onclick="prevTrack()">⏮</button>
+          <button class="wa-btn" id="wa-play" title="Play" onclick="playPause()">▶</button>
+          <button class="wa-btn" title="Pause" onclick="playPause()">⏸</button>
+          <button class="wa-btn" title="Stop" onclick="stopTrack()">■</button>
+          <button class="wa-btn" title="Next" onclick="nextTrack()">⏭</button>
+          <span class="wa-spacer"></span>
+          <button class="wa-btn wa-btn-sm" id="wa-shuf" title="Shuffle" onclick="toggleShuffle()">SHF</button>
+          <button class="wa-btn wa-btn-sm" id="wa-rep" title="Repeat" onclick="toggleRepeat()">RPT</button>
+        </div>
+        <!-- EQ / PL toggles -->
+        <div class="wa-wintoggle">
+          <button class="wa-toggle-btn active" id="tb-eq" onclick="toggleWin('wa-eq','tb-eq')">EQ</button>
+          <button class="wa-toggle-btn active" id="tb-pl" onclick="toggleWin('wa-pl','tb-pl')">PL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ EQ WINDOW ══ -->
+  <div class="wa-win hidden" id="wa-eq">
+    <div class="wa-tbar" id="tbar-eq">
+      <span class="wa-tbar-title">EQUALIZER</span>
+      <div class="wa-tbar-btn" title="Shade" ondblclick="shadeWin('wa-eq')">_</div>
+      <div class="wa-tbar-btn" onclick="toggleWin('wa-eq','tb-eq')">×</div>
+    </div>
+    <div class="wa-win-body">
+      <div class="wa-eq-inner">
+        <div class="wa-eq-top">
+          <button class="wa-btn wa-btn-sm" id="wa-eq-on" onclick="toggleEQActive()" style="color:var(--wg);text-shadow:0 0 3px var(--wg)">ON</button>
+          <select id="wa-eq-preset" onchange="applyPreset(this.value)"
+            style="background:#000b00;border:1px solid var(--wg3);color:var(--wg2);font-size:7px;font-family:'Courier New';padding:1px 3px;flex:1;outline:none">
+            <option value="flat">Flat</option>
+            <option value="bass">Bass Boost</option>
+            <option value="treble">Treble Boost</option>
+            <option value="loudness">Loudness</option>
+            <option value="pop">Pop</option>
+            <option value="rock">Rock</option>
+            <option value="classical">Classical</option>
+            <option value="jazz">Jazz</option>
+          </select>
+        </div>
+        <div class="wa-eq-line"></div>
+        <div class="wa-eq-bands" id="wa-eq-bands"></div>
+      </div>
+      <div class="wa-eq-footer">
+        <span style="font-size:6.5px;color:var(--wg2);font-family:'Courier New'">Visual EQ</span>
+        <button class="wa-btn wa-btn-sm" onclick="resetEQ()">RESET</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PLAYLIST WINDOW ══ -->
+  <div class="wa-win hidden" id="wa-pl">
+    <div class="wa-tbar" id="tbar-pl">
+      <span class="wa-tbar-title">PLAYLIST EDITOR</span>
+      <div class="wa-tbar-btn" title="Shade" ondblclick="shadeWin('wa-pl')">_</div>
+      <div class="wa-tbar-btn" onclick="toggleWin('wa-pl','tb-pl')">×</div>
+    </div>
+    <div class="wa-win-body">
+      <div class="wa-pl-inner" id="wa-pl-list"></div>
+      <div class="wa-pl-footer">
+        <button class="wa-btn wa-btn-sm" onclick="loadRecentTracks()">RECENT</button>
+        <button class="wa-btn wa-btn-sm" onclick="loadTopTracks()">TOP</button>
+        <button class="wa-btn wa-btn-sm" onclick="loadLikedTracks()">LIKED</button>
+        <span style="flex:1"></span>
+        <span style="font-size:6.5px;color:#444;font-family:'Courier New'" id="wa-pl-count"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- info -->
+  <div class="panel" style="margin-top:.5rem">
+    <div class="panel-header">▸ About</div>
+    <div class="panel-body">
+      <p style="font-size:.78rem;color:var(--dim)">Authentic Winamp 2.x skin in HTML5, connected to the Spotify Web Playback SDK. Drag each window independently. Double-click any title bar to shade/unshade. Spotify Premium required for playback. Your Client ID is stored locally and never leaves your device.</p>
+      <p style="font-size:.75rem;color:var(--dim);margin-bottom:.75rem">
+        <strong style="color:var(--white)">Keys:</strong>
+        <code style="color:var(--cyan);background:var(--bg3);padding:.1rem .3rem;border-radius:2px">Space</code> play/pause &nbsp;
+        <code style="color:var(--cyan);background:var(--bg3);padding:.1rem .3rem;border-radius:2px">←/→</code> prev/next &nbsp;
+        <code style="color:var(--cyan);background:var(--bg3);padding:.1rem .3rem;border-radius:2px">↑/↓</code> volume
+      </p>
+      <p style="font-size:.65rem;color:var(--dim);border-top:1px solid var(--border);padding-top:.65rem;margin-bottom:0;line-height:1.6">
+        <strong style="color:var(--dim)">⚠ Disclaimer —</strong>
+        This is an independent pilot POC concept and is <strong style="color:var(--white)">not affiliated with, endorsed by, or associated with Winamp, Llama3 LLC, Spotify, or any of their affiliates.</strong>
+        All product names, logos, and brands are property of their respective owners. All company, product, and service names used on this page are for identification purposes only.
+        Use of these names, logos, and brands does not imply endorsement.
+      </p>
+    </div>
+  </div>
+</main>
+
+<div id="footer">
+  <span>Winamp Web Player — open source · MIT license · <a href="https://github.com/jasperbernaers/winamp-web" target="_blank">github.com/jasperbernaers/winamp-web</a></span>
+  <span>built by <a href="https://jasperbernaers.com" target="_blank">jasperbernaers.com</a></span>
+</div>
+
+<script id="spotify-sdk-script">/* loaded dynamically */</script>
+<script>
+'use strict';
+
+const REDIRECT_URI = window.location.origin + window.location.pathname.replace(/\/$/, '') + '/';
+const SCOPES = 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private user-library-read user-top-read user-read-recently-played';
+
+let spotifyPlayer=null, deviceId=null, isPlaying=false;
+let currentState=null, positionMs=0, durationMs=0, posTimer=null;
+let shuffleOn=false, repeatMode=0, eqActive=true;
+
+const EQ_BANDS=['PRE','60','170','310','600','1K','3K','6K','12K','14K','16K'];
+const EQ_PRESETS={
+  flat:     [0,0,0,0,0,0,0,0,0,0,0],
+  bass:     [4,8,7,5,2,0,-1,-1,-1,-2,-2],
+  treble:   [-2,-3,-2,-1,0,2,4,5,6,6,7],
+  loudness: [5,6,4,1,0,0,1,2,3,4,5],
+  pop:      [-1,0,1,2,2,0,-1,-1,0,0,0],
+  rock:     [4,4,3,1,0,-1,1,3,4,4,4],
+  classical:[0,0,0,0,0,0,-1,-2,-3,-3,-4],
+  jazz:     [3,2,1,0,0,0,1,2,2,2,3]
+};
+
+document.getElementById('redirect-display').textContent = REDIRECT_URI;
+const savedId = localStorage.getItem('wa_client_id');
+if(savedId) document.getElementById('client-id-input').value = savedId;
+
+// ── PKCE AUTH ──
+function b64url(buf){return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function pkceChallenge(v){return b64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))}
+function rndStr(n){return b64url(crypto.getRandomValues(new Uint8Array(n)))}
+
+async function connectSpotify(){
+  const id=document.getElementById('client-id-input').value.trim();
+  if(!id){showErr('Please enter your Spotify Client ID.');return;}
+  localStorage.setItem('wa_client_id',id);
+  const verifier=rndStr(64), challenge=await pkceChallenge(verifier);
+  sessionStorage.setItem('wa_pkce',verifier);
+  window.location='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:id,response_type:'code',redirect_uri:REDIRECT_URI,code_challenge_method:'S256',code_challenge:challenge,scope:SCOPES});
+}
+
+async function handleCallback(code){
+  const verifier=sessionStorage.getItem('wa_pkce'), id=localStorage.getItem('wa_client_id');
+  if(!verifier||!id) throw new Error('Missing PKCE verifier or Client ID');
+  const res=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:id,grant_type:'authorization_code',code,redirect_uri:REDIRECT_URI,code_verifier:verifier})});
+  const d=await res.json();
+  if(!d.access_token) throw new Error(d.error_description||JSON.stringify(d));
+  saveTokens(d); window.history.replaceState({},'',(window.location.pathname)); return d.access_token;
+}
+
+function saveTokens(d){localStorage.setItem('wa_access',d.access_token);if(d.refresh_token)localStorage.setItem('wa_refresh',d.refresh_token);localStorage.setItem('wa_expiry',Date.now()+d.expires_in*1000)}
+
+async function refreshToken(){
+  const rt=localStorage.getItem('wa_refresh'),id=localStorage.getItem('wa_client_id');
+  if(!rt||!id) return null;
+  const res=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'refresh_token',refresh_token:rt,client_id:id})});
+  const d=await res.json();
+  if(d.access_token){saveTokens(d);return d.access_token;} return null;
+}
+
+async function getToken(){
+  const expiry=parseInt(localStorage.getItem('wa_expiry')||'0');
+  if(Date.now()<expiry-60000) return localStorage.getItem('wa_access');
+  return refreshToken();
+}
+
+function disconnectSpotify(){
+  if(spotifyPlayer) spotifyPlayer.disconnect();
+  ['wa_access','wa_refresh','wa_expiry','wa_client_id'].forEach(k=>localStorage.removeItem(k));
+  sessionStorage.removeItem('wa_pkce');
+  ['wa-main','wa-eq','wa-pl'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById('setup-panel').style.display='block';
+  document.getElementById('wa-spotify-badge').style.display='none';
+  document.getElementById('client-id-input').value='';
+}
+
+// ── SPOTIFY API ──
+async function api(path,method='GET',body=null){
+  const tok=await getToken();
+  const opts={headers:{Authorization:'Bearer '+tok}};
+  if(body){opts.method=method;opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body);}
+  else if(method!=='GET') opts.method=method;
+  const r=await fetch('https://api.spotify.com/v1'+path,opts);
+  if(r.status===204||r.status===202) return null;
+  if(r.ok) return r.json();
+  const err=await r.json().catch(()=>({error:{message:r.status}}));
+  throw new Error(err?.error?.message||r.status);
+}
+
+// ── SDK LOAD ──
+async function tryLoadPlayer(){
+  try{const tok=await getToken();if(!tok){document.getElementById('setup-panel').style.display='block';return;}loadSpotifySDK(tok);}
+  catch(e){showErr(e.message);}
+}
+
+function loadSpotifySDK(tok){
+  if(document.getElementById('spotify-sdk-loaded')) return;
+  window.onSpotifyWebPlaybackSDKReady=()=>initPlayer(tok);
+  const s=document.createElement('script');s.src='https://sdk.scdn.co/spotify-player.js';s.id='spotify-sdk-loaded';document.head.appendChild(s);
+}
+
+async function initPlayer(tok){
+  spotifyPlayer=new Spotify.Player({name:'Winamp Web — jasperbernaers.com',getOAuthToken:async cb=>{cb(await getToken())},volume:0.8});
+  spotifyPlayer.addListener('ready',async({device_id})=>{
+    deviceId=device_id;
+    try{await api('/me/player','PUT',{device_ids:[device_id],play:false});const me=await api('/me');document.getElementById('wa-user-name').textContent='— '+me.display_name;document.getElementById('wa-spotify-badge').style.display='flex';}catch(e){}
+    showWinamp();loadRecentTracks();animSpectrum();
+  });
+  spotifyPlayer.addListener('player_state_changed',s=>{if(s)updateUI(s);});
+  spotifyPlayer.addListener('initialization_error',({message})=>showErr('Init: '+message));
+  spotifyPlayer.addListener('authentication_error',()=>{showErr('Auth error — reconnect');localStorage.removeItem('wa_access');});
+  spotifyPlayer.addListener('account_error',()=>showErr('Spotify Premium required for playback'));
+  spotifyPlayer.connect();
+}
+
+// ── SHOW WINAMP ──
+function showWinamp(){
+  document.getElementById('setup-panel').style.display='none';
+  document.getElementById('wa-hint').style.display='none';
+
+  // Position windows relative to the stage element
+  const stage=document.getElementById('wa-stage');
+  const sr=stage.getBoundingClientRect();
+  const cx=Math.max(16, sr.left + (sr.width/2 - 137));
+
+  positionWin('wa-main', cx,        sr.top + window.scrollY + 10);
+  positionWin('wa-eq',   cx,        sr.top + window.scrollY + 240);
+  positionWin('wa-pl',   cx + 283,  sr.top + window.scrollY + 10);
+
+  ['wa-main','wa-eq','wa-pl'].forEach(id=>document.getElementById(id).classList.remove('hidden'));
+  buildEQ();
+}
+
+function positionWin(id, x, y){
+  const el=document.getElementById(id);
+  el.style.left=Math.max(4,x)+'px';
+  el.style.top=Math.max(40,y)+'px';
+}
+
+// ── UI UPDATE ──
+function updateUI(state){
+  currentState=state; if(!state) return;
+  const {track_window,paused,position,duration,shuffle,repeat_mode}=state;
+  const track=track_window?.current_track; if(!track) return;
+  isPlaying=!paused; positionMs=position; durationMs=duration;
+  shuffleOn=shuffle; repeatMode=repeat_mode;
+
+  const art=track.album?.images?.[0]?.url||'';
+  const artEl=document.getElementById('wa-art');
+  if(artEl.src!==art) artEl.src=art;
+
+  const title=`${track.artists.map(a=>a.name).join(', ')} - ${track.name}`;
+  setTrackTitle(title);
+  setTime(position,duration);
+  setStatus(paused?'STOP':'PLAY');
+  document.getElementById('wa-seek').value=duration>0?(position/duration*100):0;
+  document.getElementById('wa-shuf').classList.toggle('on',shuffle);
+  document.getElementById('wa-rep').classList.toggle('on',repeat_mode!==0);
+  document.getElementById('wa-play').classList.toggle('on',!paused);
+
+  clearInterval(posTimer);
+  if(!paused){
+    posTimer=setInterval(()=>{positionMs+=1000;setTime(positionMs,durationMs);document.getElementById('wa-seek').value=durationMs>0?(positionMs/durationMs*100):0;},1000);
+  }
+  highlightPlaying(track.uri);
+}
+
+function setTime(pos,dur){
+  const s=Math.floor(pos/1000),m=Math.floor(s/60),ss=String(s%60).padStart(2,'0');
+  document.getElementById('wa-time').textContent=`${m}:${ss}`;
+}
+function setStatus(s){document.getElementById('wa-status-txt').textContent=s;}
+function setTrackTitle(title){
+  const el=document.getElementById('wa-track-txt');
+  el.textContent=title+'   *** '; el.classList.add('scrolling');
+}
+
+// ── CONTROLS ──
+async function playPause(){if(!spotifyPlayer)return;await spotifyPlayer.togglePlay();}
+async function stopTrack(){if(!spotifyPlayer)return;await spotifyPlayer.pause();await spotifyPlayer.seek(0);setStatus('STOP');clearInterval(posTimer);}
+async function prevTrack(){if(!deviceId)return;await api('/me/player/previous','POST');}
+async function nextTrack(){if(!deviceId)return;await api('/me/player/next','POST');}
+async function toggleShuffle(){shuffleOn=!shuffleOn;await api(`/me/player/shuffle?state=${shuffleOn}&device_id=${deviceId}`,'PUT');document.getElementById('wa-shuf').classList.toggle('on',shuffleOn);}
+async function toggleRepeat(){const modes=['off','context','track'];repeatMode=(repeatMode+1)%3;await api(`/me/player/repeat?state=${modes[repeatMode]}&device_id=${deviceId}`,'PUT');document.getElementById('wa-rep').classList.toggle('on',repeatMode!==0);}
+
+document.getElementById('wa-seek').addEventListener('change',async function(){if(!durationMs)return;const pos=Math.floor(this.value/100*durationMs);await api(`/me/player/seek?position_ms=${pos}&device_id=${deviceId}`,'PUT');positionMs=pos;});
+document.getElementById('wa-vol').addEventListener('input',async function(){if(spotifyPlayer)await spotifyPlayer.setVolume(this.value/100);});
+
+// ── PLAYLIST ──
+let playlistTracks=[];
+function renderPlaylist(tracks){
+  playlistTracks=tracks;
+  const list=document.getElementById('wa-pl-list');
+  list.innerHTML='';
+  tracks.forEach((t,i)=>{
+    const div=document.createElement('div');
+    div.className='wa-pl-item';div.dataset.uri=t.uri;div.dataset.idx=i;
+    const dur=t.duration_ms?formatDur(t.duration_ms):'';
+    div.innerHTML=`<span><span class="wa-pl-num">${i+1}.</span>${escHtml(t.artists[0].name)} - ${escHtml(t.name)}</span><span class="dur">${dur}</span>`;
+    div.addEventListener('click',()=>playTrack(t.uri,i));
+    list.appendChild(div);
+  });
+  document.getElementById('wa-pl-count').textContent=tracks.length+' tracks';
+}
+function highlightPlaying(uri){document.querySelectorAll('.wa-pl-item').forEach(el=>el.classList.toggle('active',el.dataset.uri===uri));}
+async function playTrack(uri,idx){if(!deviceId)return;const uris=playlistTracks.map(t=>t.uri);await api('/me/player/play','PUT',{uris,offset:{position:idx},device_id:deviceId});}
+async function loadRecentTracks(){try{const d=await api('/me/player/recently-played?limit=50');const seen=new Set();const tracks=(d?.items||[]).map(i=>i.track).filter(t=>{if(seen.has(t.uri))return false;seen.add(t.uri);return true;});renderPlaylist(tracks);}catch(e){showErr('Could not load recent tracks: '+e.message);}}
+async function loadTopTracks(){try{const d=await api('/me/top/tracks?limit=50&time_range=medium_term');renderPlaylist(d?.items||[]);}catch(e){showErr('Could not load top tracks');}}
+async function loadLikedTracks(){try{const d=await api('/me/tracks?limit=50');renderPlaylist((d?.items||[]).map(i=>i.track));}catch(e){showErr('Could not load liked songs');}}
+function formatDur(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function escHtml(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// ── SPECTRUM ──
+const N_BARS=36;
+let specH=Array(N_BARS).fill(0),specP=Array(N_BARS).fill(0);
+
+function buildSpectrum(){
+  const wrap=document.getElementById('wa-spectrum');
+  wrap.innerHTML='';
+  for(let i=0;i<N_BARS;i++){
+    const bw=document.createElement('div');bw.className='wa-bwrap';
+    const b=document.createElement('div');b.className='wa-bar';b.id=`wb${i}`;
+    const p=document.createElement('div');p.className='wa-peak';p.id=`wp${i}`;
+    bw.appendChild(b);bw.appendChild(p);wrap.appendChild(bw);
+  }
+}
+
+function animSpectrum(){
+  buildSpectrum();
+  (function loop(){
+    for(let i=0;i<N_BARS;i++){
+      if(isPlaying){
+        const ff=1-(i/N_BARS)*0.5;
+        const tgt=Math.random()*ff*(0.2+Math.random()*0.8);
+        specH[i]=Math.max(specH[i]*0.7,tgt);
+        if(specH[i]>specP[i]) specP[i]=specH[i];
+        else specP[i]=Math.max(specH[i],specP[i]-0.018);
+      } else {
+        specH[i]=Math.max(0,specH[i]-0.04);
+        specP[i]=Math.max(0,specP[i]-0.022);
+      }
+      const bar=document.getElementById(`wb${i}`);
+      const peak=document.getElementById(`wp${i}`);
+      if(!bar) continue;
+      const h=Math.floor(specH[i]*34);
+      bar.style.height=h+'px';
+      const v=specH[i];
+      const r=v>.8?255:v>.5?Math.floor((v-.5)/.3*255):0;
+      const g=v<.6?224:Math.floor(224*(1-(v-.6)/.4));
+      bar.style.background=`rgb(${r},${g},0)`;
+      if(peak) peak.style.bottom=Math.floor(specP[i]*34)+'px';
+    }
+    requestAnimationFrame(loop);
+  })();
+}
+
+// ── EQ ──
+let eqValues=Array(11).fill(0);
+function buildEQ(){
+  const wrap=document.getElementById('wa-eq-bands');wrap.innerHTML='';
+  EQ_BANDS.forEach((label,i)=>{
+    const col=document.createElement('div');col.className='wa-eq-band';
+    const s=document.createElement('input');s.type='range';s.className='wa-eq-slide';
+    s.min=-12;s.max=12;s.value=0;s.step=1;s.id=`eq${i}`;
+    s.addEventListener('input',()=>{eqValues[i]=+s.value;});
+    const lbl=document.createElement('label');lbl.className='wa-eq-band-lbl';lbl.textContent=label;
+    col.appendChild(s);col.appendChild(lbl);wrap.appendChild(col);
+  });
+}
+function applyPreset(name){const vals=EQ_PRESETS[name]||EQ_PRESETS.flat;vals.forEach((v,i)=>{eqValues[i]=v;const el=document.getElementById(`eq${i}`);if(el)el.value=v;});}
+function resetEQ(){applyPreset('flat');}
+function toggleEQActive(){eqActive=!eqActive;const btn=document.getElementById('wa-eq-on');btn.style.color=eqActive?'var(--wg)':'';btn.style.textShadow=eqActive?'0 0 3px var(--wg)':'';}
+
+// ── WINDOW TOGGLE & SHADE ──
+function toggleWin(winId,btnId){
+  const win=document.getElementById(winId);
+  const btn=document.getElementById(btnId);
+  const hidden=win.classList.toggle('hidden');
+  if(btn) btn.classList.toggle('active',!hidden);
+}
+function shadeWin(winId){
+  document.getElementById(winId).classList.toggle('shaded');
+}
+
+// ── DRAG (fully fixed-position aware) ──
+function makeDraggable(win,handle){
+  let sx,sy,sl,st;
+  const down=e=>{
+    if(e.target.classList.contains('wa-tbar-btn')) return;
+    const r=win.getBoundingClientRect();
+    sl=r.left; st=r.top; sx=e.clientX; sy=e.clientY;
+    // bring to front
+    document.querySelectorAll('.wa-win').forEach(w=>w.style.zIndex=100);
+    win.style.zIndex=150;
+    document.addEventListener('mousemove',move);
+    document.addEventListener('mouseup',up);
+    e.preventDefault();
+  };
+  const move=e=>{
+    win.style.left=Math.max(0,sl+(e.clientX-sx))+'px';
+    win.style.top=Math.max(36,st+(e.clientY-sy))+'px';
+  };
+  const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up);};
+
+  // touch support
+  const tdown=e=>{
+    const t=e.touches[0];
+    if(e.target.classList.contains('wa-tbar-btn')) return;
+    const r=win.getBoundingClientRect();
+    sl=r.left;st=r.top;sx=t.clientX;sy=t.clientY;
+    document.querySelectorAll('.wa-win').forEach(w=>w.style.zIndex=100);
+    win.style.zIndex=150;
+    document.addEventListener('touchmove',tmove,{passive:false});
+    document.addEventListener('touchend',tup);
+  };
+  const tmove=e=>{e.preventDefault();const t=e.touches[0];win.style.left=Math.max(0,sl+(t.clientX-sx))+'px';win.style.top=Math.max(36,st+(t.clientY-sy))+'px';};
+  const tup=()=>{document.removeEventListener('touchmove',tmove);document.removeEventListener('touchend',tup);};
+
+  handle.addEventListener('mousedown',down);
+  handle.addEventListener('touchstart',tdown,{passive:true});
+}
+
+// ── ERROR ──
+function showErr(msg){const el=document.getElementById('wa-err');el.textContent='⚠ '+msg;el.style.display='block';setTimeout(()=>el.style.display='none',6000);}
+
+// ── KEYBOARD ──
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+  if(e.code==='Space'){e.preventDefault();playPause();}
+  if(e.code==='ArrowLeft') prevTrack();
+  if(e.code==='ArrowRight') nextTrack();
+  if(e.code==='ArrowUp'){const v=document.getElementById('wa-vol');v.value=Math.min(100,+v.value+5);if(spotifyPlayer)spotifyPlayer.setVolume(v.value/100);}
+  if(e.code==='ArrowDown'){const v=document.getElementById('wa-vol');v.value=Math.max(0,+v.value-5);if(spotifyPlayer)spotifyPlayer.setVolume(v.value/100);}
+});
+
+// ── BOOT ──
+(async()=>{
+  const params=new URLSearchParams(window.location.search);
+  const code=params.get('code'), error=params.get('error');
+  if(error){showErr('Spotify auth denied: '+error);return;}
+  if(code){try{const tok=await handleCallback(code);loadSpotifySDK(tok);}catch(e){showErr('Auth failed: '+e.message);}return;}
+  const tok=await getToken();
+  if(tok){loadSpotifySDK(tok);return;}
+  document.getElementById('setup-panel').style.display='block';
+})();
+
+// init drag after load
+window.addEventListener('load',()=>{
+  [['wa-main','tbar-main'],['wa-eq','tbar-eq'],['wa-pl','tbar-pl']].forEach(([wid,hid])=>{
+    const w=document.getElementById(wid),h=document.getElementById(hid);
+    if(w&&h) makeDraggable(w,h);
+  });
+});
+</script>
+</body>
+</html>
